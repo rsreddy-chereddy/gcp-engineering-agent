@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engineering Agent</title>
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--side:#eef0f4;--ink:#1b2330;--muted:#5d6878;--line:#dde2e9;--user:#e5edff;--agent:#fff;--accent:#1a56db;--warn:#fff7e6;--warnline:#e5b24f;--ok:#0f7b3f;--bad:#b42318;--code:#f3f4f7;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1318;--panel:#171c23;--side:#12161c;--ink:#e6e9ee;--muted:#9aa4b2;--line:#2a313b;--user:#1e2a44;--agent:#171c23;--accent:#6c9cff;--warn:#2b2414;--warnline:#8a6a24;--ok:#4ade80;--bad:#f87171;--code:#0b0e12}}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);display:flex}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:8px;padding:8px 14px;background:var(--accent);color:#fff}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.icon{background:transparent;color:var(--muted);padding:2px 6px}
+button:disabled{opacity:.5;cursor:wait}
+/* sidebar */
+aside{width:280px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:12px;padding:14px;overflow:auto}
+aside h2{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:8px 0 4px}
+.list{display:flex;flex-direction:column;gap:2px}
+.item{display:flex;align-items:center;gap:4px;border-radius:8px;padding:6px 8px;font-size:.9rem}
+.item:hover,.item.active{background:var(--line)}
+.item span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.mem span{white-space:normal;cursor:default;font-size:.82rem}
+.meta{color:var(--muted);font-size:.78rem;line-height:1.4;overflow-wrap:anywhere}
+/* main */
+main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:1.05rem;margin:0;flex:1}
+#menu{display:none}
+#auth{display:none;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}#auth input{flex:1;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+#plan{display:none;margin:10px 16px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:.88rem}
+#plan ol{margin:6px 0 0;padding-left:20px}#plan li.done{color:var(--muted);text-decoration:line-through}#plan li.in_progress{font-weight:600}#plan li.blocked{color:var(--bad)}
+#log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{padding:10px 14px;border-radius:12px;line-height:1.55;max-width:min(860px,94%);overflow-wrap:anywhere}
+.user{background:var(--user);align-self:flex-end;white-space:pre-wrap}
+.agent{background:var(--agent);border:1px solid var(--line);align-self:flex-start}
+.agent.live{white-space:pre-wrap}
+.agent p{margin:.4em 0}.agent h4{margin:.8em 0 .3em}.agent ul{margin:.3em 0;padding-left:1.3em}
+.agent pre{background:var(--code);padding:10px;border-radius:8px;overflow:auto;font-size:.82rem}
+.agent code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85em}
+.agent :not(pre)>code{background:var(--code);padding:1px 4px;border-radius:4px}
+.agent a{color:var(--accent)}
+details.tool{align-self:flex-start;max-width:min(860px,94%);font-size:.8rem;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:3px 10px;background:var(--panel)}
+details.tool summary{cursor:pointer;font-family:ui-monospace,monospace}
+details.tool.error summary{color:var(--bad)}details.tool.success summary::before{content:"✓ ";color:var(--ok)}
+details.tool.pending summary::before{content:"… "}details.tool.error summary::before{content:"✗ "}
+details.tool pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;margin:6px 0}
+.approval{background:var(--warn);border:1px solid var(--warnline);border-radius:12px;padding:12px;max-width:min(860px,94%)}
+.approval pre{font:12px ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:var(--code);padding:8px;border-radius:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row input{flex:1;min-width:160px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+footer{padding:12px 16px;border-top:1px solid var(--line);background:var(--panel)}
+footer textarea{width:100%;min-height:70px;max-height:40vh;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.hint{color:var(--muted);font-size:.78rem}
+#mic{background:transparent;color:var(--ink);border:1px solid var(--line);min-width:44px}
+#mic.listening{background:var(--bad);color:#fff;border-color:var(--bad);animation:pulse 1.2s infinite}
+#mic.busy{opacity:.7}#mic.speaking{background:var(--ok);color:#fff;border-color:var(--ok)}
+@keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--bad) 30%,transparent)}}
+.toggles{display:flex;gap:12px;align-items:center;font-size:.82rem;color:var(--muted)}.toggles label{display:flex;gap:4px;align-items:center;cursor:pointer}
+@media (max-width:760px){aside{position:fixed;inset:0 auto 0 0;z-index:5;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 30px #0004}aside.open{transform:none}#menu{display:inline-block}}
+</style>
+</head>
+<body>
+<aside id="side">
+  <button id="newChat">+ New chat</button>
+  <h2>Conversations</h2>
+  <div class="list" id="threads"></div>
+  <h2>Memory</h2>
+  <div class="list" id="memories"></div>
+  <div class="meta" id="meta"></div>
+</aside>
+<main>
+  <header>
+    <button id="menu" class="ghost" aria-label="Menu">☰</button>
+    <h1 id="title">Engineering Agent</h1>
+  </header>
+  <div class="row" id="auth">
+    <input id="token" type="password" autocomplete="off" placeholder="APP_API_TOKEN" aria-label="API token">
+    <button id="saveToken">Use token</button>
+  </div>
+  <div id="plan"><strong>Plan</strong><ol id="planList"></ol></div>
+  <div id="log" aria-live="polite"></div>
+  <footer>
+    <textarea id="input" maxlength="16000" placeholder="Describe an engineering task… (Enter to send, Shift+Enter for newline)"></textarea>
+    <div class="row" style="justify-content:space-between;margin-top:6px">
+      <div class="toggles">
+        <label title="Read agent replies aloud"><input type="checkbox" id="speakToggle"> 🔊 Speak replies</label>
+        <label title="After each spoken reply, listen again automatically"><input type="checkbox" id="handsFree"> Hands-free</label>
+        <span class="hint" id="voiceHint">Changes outside the sandbox ask for your approval.</span>
+      </div>
+      <div class="row">
+        <button id="mic" title="Talk (Ctrl+M)" aria-label="Talk">🎙</button>
+        <button id="send">Send</button>
+      </div>
+    </div>
+  </footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const store = {get(k){try{return sessionStorage.getItem(k)}catch(e){return null}}, set(k,v){try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}}};
+let token = store.get("agentToken") || "", threadId = store.get("agentThread"), busy = false, live = null;
+const chips = new Map();
+const WELCOME = "Hi! Give me an engineering task, for example:\n\n- *Clone owner/repo, find why the tests fail, fix it and open a PR*\n- *Read issue #12 and implement it*\n- *Why is CI red on branch agent/fix-add?*\n- *Profile the `sales.orders` table and report data-quality problems*\n- *Show Cloud Run errors from the last 6 hours and find the related code*";
+
+// ---------- safe mini-markdown (escape first, then format) ----------
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function inline(s){
+  return s.replace(/`([^`]+)`/g,"<code>$1</code>")
+          .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
+          .replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>")
+          .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+function md(src){
+  const parts = esc(src).split(/```[\w+-]*\n?/);
+  return parts.map((part,i) => {
+    if (i % 2) return "<pre><code>" + part.replace(/\n$/,"") + "</code></pre>";
+    const out = []; let list = null;
+    for (const line of part.split("\n")) {
+      const li = /^\s*(?:[-*]|\d+\.)\s+(.*)/.exec(line), h = /^#{1,4}\s+(.*)/.exec(line);
+      if (li) { if (!list) { list = []; } list.push("<li>" + inline(li[1]) + "</li>"); continue; }
+      if (list) { out.push("<ul>" + list.join("") + "</ul>"); list = null; }
+      if (h) out.push("<h4>" + inline(h[1]) + "</h4>");
+      else if (line.trim()) out.push("<p>" + inline(line) + "</p>");
+    }
+    if (list) out.push("<ul>" + list.join("") + "</ul>");
+    return out.join("");
+  }).join("");
+}
+
+// ---------- rendering ----------
+const logEl = $("log");
+function scroll(){ logEl.scrollTop = logEl.scrollHeight; }
+function addUser(text){ const d = document.createElement("div"); d.className = "msg user"; d.textContent = text; logEl.appendChild(d); scroll(); }
+function addAgent(text){ const d = document.createElement("div"); d.className = "msg agent"; d.innerHTML = md(text); logEl.appendChild(d); scroll(); return d; }
+function toolStart(id, name, args){
+  if (name === "update_plan") renderPlan(args.steps || []);
+  const d = document.createElement("details"); d.className = "tool pending";
+  const s = document.createElement("summary"); s.textContent = name + "(" + JSON.stringify(args).slice(0,120) + ")";
+  const pre = document.createElement("pre"); pre.textContent = JSON.stringify(args, null, 2);
+  d.append(s, pre); logEl.appendChild(d); chips.set(id, d); scroll();
+}
+function toolEnd(id, name, status, preview){
+  let d = chips.get(id);
+  if (!d) { toolStart(id, name, {}); d = chips.get(id); }
+  d.className = "tool " + (status === "error" ? "error" : "success");
+  const pre = document.createElement("pre"); pre.textContent = preview; d.appendChild(pre);
+}
+function renderPlan(steps){
+  $("plan").style.display = steps.length ? "block" : "none";
+  $("planList").replaceChildren(...steps.map(s => { const li = document.createElement("li"); li.textContent = s.step; li.className = s.status || "pending"; return li; }));
+}
+function renderApproval(p){
+  const box = document.createElement("div"); box.className = "approval";
+  const h = document.createElement("strong"); h.textContent = "⚠️ Approval needed"; box.appendChild(h);
+  for (const c of p.tool_calls) { const pre = document.createElement("pre"); pre.textContent = c.name + "\n" + JSON.stringify(c.args, null, 2); box.appendChild(pre); }
+  const row = document.createElement("div"); row.className = "row";
+  const yes = document.createElement("button"); yes.textContent = "Approve";
+  const no = document.createElement("button"); no.textContent = "Reject"; no.className = "ghost";
+  const reason = document.createElement("input"); reason.placeholder = "Reason or guidance (optional)";
+  row.append(yes, no, reason); box.appendChild(row); logEl.appendChild(box); scroll();
+  const decide = (approved, spokenReason = null, viaVoice = false) => {
+    pendingDecide = null; box.remove();
+    const why = spokenReason ?? reason.value;
+    addUser((viaVoice ? "🎙 " : "") + (approved ? "✅ Approved" : "❌ Rejected" + (why ? ": " + why : "")));
+    turnWasVoice = viaVoice || turnWasVoice;
+    turn("/api/approve/stream", {thread_id: threadId, approved, reason: why});
+  };
+  pendingDecide = decide; pendingApproval = p;
+  yes.onclick = () => decide(true); no.onclick = () => decide(false);
+}
+function resetChat(){ logEl.replaceChildren(); chips.clear(); renderPlan([]); live = null; pendingDecide = null; addAgent(WELCOME); }
+
+// ---------- API ----------
+function authHeader(){ return token ? {Authorization: "Bearer " + token} : {}; }
+function headers(){ return {"Content-Type": "application/json", ...authHeader()}; }
+async function api(path, opts = {}){
+  const r = await fetch(path, {...opts, headers: headers()});
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 503) $("auth").style.display = "flex";
+  if (!r.ok) throw new Error(data.detail || ("HTTP " + r.status));
+  return data;
+}
+function onEvent(ev, d){
+  if (ev === "start") { threadId = d.thread_id; store.set("agentThread", threadId); }
+  else if (ev === "token") { if (!live) { live = document.createElement("div"); live.className = "msg agent live"; logEl.appendChild(live); } live.textContent += d.text; scroll(); }
+  else if (ev === "message") { lastReply = d.text; if (live) { live.classList.remove("live"); live.innerHTML = md(d.text); live = null; } else addAgent(d.text); }
+  else if (ev === "tool_start") toolStart(d.id, d.name, d.args);
+  else if (ev === "tool_end") toolEnd(d.id, d.name, d.status, d.preview);
+  else if (ev === "approval") renderApproval(d);
+  else if (ev === "error") addAgent("**Error:** " + d.detail);
+}
+async function turn(path, body){
+  setBusy(true); stopSpeaking(); lastReply = ""; pendingApproval = null;
+  try {
+    const r = await fetch(path, {method: "POST", headers: headers(), body: JSON.stringify(body)});
+    if (!r.ok) { const e = await r.json().catch(() => ({})); if (r.status === 401 || r.status === 503) $("auth").style.display = "flex"; throw new Error(e.detail || ("HTTP " + r.status)); }
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+    for (;;) {
+      const {value, done} = await reader.read(); if (done) break;
+      buf += dec.decode(value, {stream: true}); let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const raw = buf.slice(0, i); buf = buf.slice(i + 2);
+        const ev = /^event: (.*)$/m.exec(raw), data = /^data: (.*)$/m.exec(raw);
+        if (ev && data) onEvent(ev[1], JSON.parse(data[1]));
+      }
+    }
+  } catch (e) { addAgent("**Error:** " + e.message); }
+  finally { if (live) { live.classList.remove("live"); live = null; } setBusy(false); loadThreads(); loadMemories(); afterTurn(); }
+}
+function setBusy(b){ busy = b; $("send").disabled = b; }
+function send(text = null, isVoice = false){
+  const message = (text ?? $("input").value).trim(); if (!message || busy) return;
+  $("input").value = ""; addUser((isVoice ? "🎙 " : "") + message);
+  turnWasVoice = isVoice;
+  turn("/api/chat/stream", {message, thread_id: threadId, voice: isVoice});
+}
+
+// ---------- sidebar ----------
+async function loadThreads(){
+  try {
+    const rows = await api("/api/threads");
+    $("threads").replaceChildren(...rows.map(t => {
+      const d = document.createElement("div"); d.className = "item" + (t.thread_id === threadId ? " active" : "");
+      const s = document.createElement("span"); s.textContent = t.title || "Untitled"; s.title = t.updated; s.onclick = () => openThread(t.thread_id);
+      const x = document.createElement("button"); x.className = "icon"; x.textContent = "×"; x.title = "Delete conversation and its workspace";
+      x.onclick = async () => { if (!confirm("Delete this conversation and its workspace?")) return; await api("/api/threads/" + t.thread_id, {method: "DELETE"}); if (t.thread_id === threadId) newChat(); loadThreads(); };
+      d.append(s, x); return d;
+    }));
+  } catch (e) {}
+}
+async function loadMemories(){
+  try {
+    const rows = await api("/api/memories");
+    $("memories").replaceChildren(...(rows.length ? rows.map(m => {
+      const d = document.createElement("div"); d.className = "item mem";
+      const s = document.createElement("span"); s.textContent = (m.topic && m.topic !== "general" ? m.topic + ": " : "") + m.content;
+      const x = document.createElement("button"); x.className = "icon"; x.textContent = "×"; x.title = "Forget";
+      x.onclick = async () => { await api("/api/memories/" + m.id, {method: "DELETE"}); loadMemories(); };
+      d.append(s, x); return d;
+    }) : [Object.assign(document.createElement("div"), {className: "meta", textContent: "Nothing remembered yet."})]));
+  } catch (e) {}
+}
+async function openThread(id){
+  $("side").classList.remove("open");
+  try {
+    const t = await api("/api/threads/" + id);
+    threadId = id; store.set("agentThread", id); logEl.replaceChildren(); chips.clear(); renderPlan([]);
+    $("title").textContent = t.title || "Engineering Agent";
+    for (const it of t.items) {
+      if (it.role === "user") addUser(it.text);
+      else if (it.role === "assistant") addAgent(it.text);
+      else if (it.role === "tool_call") toolStart(it.id, it.name, it.args);
+      else if (it.role === "tool_result") toolEnd(it.id, it.name, it.status, it.preview);
+    }
+    pendingDecide = null;
+    if (t.pending_approval) renderApproval(t.pending_approval);
+    loadThreads();
+  } catch (e) { newChat(); }
+}
+function newChat(){ threadId = null; store.set("agentThread", null); $("title").textContent = "Engineering Agent"; resetChat(); loadThreads(); $("side").classList.remove("open"); }
+async function loadConfig(){
+  try {
+    const c = await api("/api/config");
+    $("meta").textContent = `${c.user} · ${c.model}\nRepos: ${c.repos.join(", ") || "none"}\nGCP: ${c.project || "not configured"}\nApproval: ${c.approval_tools.join(", ")}`;
+    $("meta").style.whiteSpace = "pre-line";
+    if (c.voice) voice.cfg = c.voice;
+    initVoice();
+    if (threadId) openThread(threadId); else resetChat();
+    loadThreads(); loadMemories();
+  } catch (e) { resetChat(); }
+}
+
+$("send").onclick = () => send();
+$("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("newChat").onclick = newChat;
+$("menu").onclick = () => $("side").classList.toggle("open");
+$("saveToken").onclick = () => { token = $("token").value.trim(); store.set("agentToken", token); $("auth").style.display = "none"; loadConfig(); };
+
+// ---------- voice ----------
+const voice = {cfg: {stt: "browser", tts: "browser", language: "en-US"}, listening: false, transcribing: false, speaking: false, stop: null, audio: null};
+let pendingDecide = null, pendingApproval = null, lastReply = "", turnWasVoice = false;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+try { $("speakToggle").checked = store.get("speak") === "1"; $("handsFree").checked = store.get("handsFree") === "1"; } catch (e) {}
+
+function initVoice(){
+  const canRecord = voice.cfg.stt === "groq" ? !!(navigator.mediaDevices && window.MediaRecorder) : !!SR;
+  $("mic").style.display = canRecord ? "" : "none";
+  if (!canRecord) $("voiceHint").textContent = "Voice input needs Chrome, Edge or Safari (or GROQ_API_KEY on the server).";
+}
+function setMic(){
+  const m = $("mic");
+  m.className = voice.listening ? "listening" : voice.speaking ? "speaking" : voice.transcribing ? "busy" : "";
+  m.textContent = voice.listening ? "■" : voice.speaking ? "🔇" : voice.transcribing ? "…" : "🎙";
+  m.title = voice.listening ? "Stop listening" : voice.speaking ? "Stop speaking" : "Talk (Ctrl+M)";
+}
+function spokenPart(t){
+  t = t.split(/^\s*---\s*$/m)[0]
+    .replace(/```[\s\S]*?(```|$)/g, " (code shown on screen) ").replace(/`([^`]*)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/https?:\/\/\S+/g, "a link on screen")
+    .replace(/^\s*(#{1,6}|[-*]|\d+\.)\s+/gm, "").replace(/[*_#>|]/g, "").replace(/\s+/g, " ").trim();
+  return t.length > 1500 ? t.slice(0, 1500).replace(/\.[^.]*$/, ".") + " The rest is on screen." : t;
+}
+function stopSpeaking(){
+  try { speechSynthesis.cancel(); } catch (e) {}
+  if (voice.audio) { voice.audio.pause(); voice.audio = null; }
+  voice.speaking = false; setMic();
+}
+async function speak(text){
+  const t = spokenPart(text); if (!t) return;
+  stopSpeaking(); voice.speaking = true; setMic();
+  try {
+    if (voice.cfg.tts === "google") {
+      const r = await fetch("/api/voice/speak", {method: "POST", headers: headers(), body: JSON.stringify({text})});
+      if (!r.ok) throw new Error("speech " + r.status);
+      voice.audio = new Audio(URL.createObjectURL(await r.blob()));
+      await new Promise(done => { voice.audio.onended = done; voice.audio.onerror = done; voice.audio.onpause = done; voice.audio.play().catch(done); });
+    } else if (window.speechSynthesis) {
+      await new Promise(done => {
+        const u = new SpeechSynthesisUtterance(t); u.lang = voice.cfg.language; u.rate = 1.05;
+        u.onend = done; u.onerror = done; speechSynthesis.speak(u);
+      });
+    }
+  } catch (e) { console.warn(e); }
+  finally { const interrupted = !voice.speaking; voice.speaking = false; voice.audio = null; setMic(); return !interrupted; }
+}
+async function afterTurn(){
+  if (!$("speakToggle").checked) return;
+  let finished = true;
+  if (pendingApproval) {
+    const names = pendingApproval.tool_calls.map(c => c.name.replaceAll("_", " ")).join(" and ");
+    if (lastReply) finished = await speak(lastReply);
+    if (finished) finished = await speak(`I need your approval to ${names}. Say approve, or say reject and why.`);
+  } else if (lastReply) finished = await speak(lastReply);
+  if (finished && turnWasVoice && $("handsFree").checked) startListening(true);
+}
+
+async function startListening(auto = false){
+  if (busy || voice.listening || voice.transcribing) return;
+  stopSpeaking();
+  if (!auto && !$("speakToggle").checked) { $("speakToggle").checked = true; store.set("speak", "1"); }
+  if (voice.cfg.stt === "groq") return recordForServer(auto);
+  return recognizeInBrowser();
+}
+async function recordForServer(auto){
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); }
+  catch (e) { addAgent("**Microphone blocked.** Allow microphone access for this site and try again."); return; }
+  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+  const rec = new MediaRecorder(stream, mime ? {mimeType: mime} : {});
+  const chunks = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  // Stop automatically after ~1.4 s of silence once speech was heard (simple RMS voice-activity detection).
+  const ctx = new AudioContext(), analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const buf = new Float32Array(analyser.fftSize), started = performance.now();
+  let heard = false, quietSince = started;
+  const stop = () => { if (rec.state !== "inactive") rec.stop(); };
+  const timer = setInterval(() => {
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0; for (const v of buf) sum += v * v;
+    const now = performance.now();
+    if (Math.sqrt(sum / buf.length) > 0.02) { heard = true; quietSince = now; }
+    if ((heard && now - quietSince > 1400) || now - started > 60000 || (!heard && now - started > (auto ? 8000 : 12000))) stop();
+  }, 100);
+  rec.onstop = async () => {
+    clearInterval(timer); stream.getTracks().forEach(t => t.stop()); ctx.close();
+    voice.listening = false; voice.stop = null; setMic();
+    if (!heard || !chunks.length) return;
+    voice.transcribing = true; setMic();
+    try {
+      const blob = new Blob(chunks, {type: rec.mimeType || "audio/webm"});
+      const r = await fetch("/api/voice/transcribe", {method: "POST", headers: {...authHeader(), "Content-Type": blob.type}, body: blob});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+      handleTranscript(d.text);
+    } catch (e) { addAgent("**Voice error:** " + e.message); }
+    finally { voice.transcribing = false; setMic(); }
+  };
+  voice.stop = stop; voice.listening = true; setMic(); rec.start(250);
+}
+function recognizeInBrowser(){
+  const r = new SR(); r.lang = voice.cfg.language; r.interimResults = true; r.continuous = false;
+  let finalText = "";
+  r.onresult = e => {
+    let f = "", interim = "";
+    for (const res of e.results) { if (res.isFinal) f += res[0].transcript; else interim += res[0].transcript; }
+    finalText = f; $("input").value = f + interim;
+  };
+  r.onerror = e => { if (e.error === "not-allowed") addAgent("**Microphone blocked.** Allow microphone access for this site."); };
+  r.onend = () => { voice.listening = false; voice.stop = null; setMic(); $("input").value = ""; if (finalText.trim()) handleTranscript(finalText.trim()); };
+  voice.stop = () => r.stop(); voice.listening = true; setMic(); r.start();
+}
+function handleTranscript(text){
+  text = (text || "").trim(); if (!text) return;
+  if (pendingDecide) {
+    // Only an unambiguous, whole-utterance "approve" approves; anything starting with reject/no rejects.
+    if (/^\s*(approve|approved|yes approve|go ahead)[\s.!]*$/i.test(text)) return pendingDecide(true, "", true);
+    const no = /^\s*(reject|rejected|no|cancel|deny|stop)\b[\s,.:-]*(.*)$/i.exec(text);
+    if (no) return pendingDecide(false, no[2].replace(/[.!]+$/, ""), true);
+    addUser("🎙 " + text);
+    turnWasVoice = true; lastReply = "";
+    speak("An action is waiting for your approval. Say approve, or say reject and why.").then(ok => { if (ok && $("handsFree").checked) startListening(true); });
+    return;
+  }
+  send(text, true);
+}
+
+$("mic").onclick = () => voice.speaking ? stopSpeaking() : voice.listening ? voice.stop && voice.stop() : startListening();
+$("speakToggle").onchange = e => { store.set("speak", e.target.checked ? "1" : "0"); if (!e.target.checked) stopSpeaking(); };
+$("handsFree").onchange = e => { store.set("handsFree", e.target.checked ? "1" : "0"); if (e.target.checked && !$("speakToggle").checked) { $("speakToggle").checked = true; store.set("speak", "1"); } };
+document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "m") { e.preventDefault(); $("mic").click(); } });
+$("input").addEventListener("input", () => { if (voice.speaking) stopSpeaking(); });
+loadConfig();
+</script>
+</body>
+</html>
